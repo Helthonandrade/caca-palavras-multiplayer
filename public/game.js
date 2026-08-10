@@ -2,17 +2,25 @@ const socket = io();
 
 const ACCENTS = ['#59BDC4', '#EFBD45', '#E66C60', '#70AF6A'];
 
+const MAX_WORDS_FOR_GRID = { 10: 8, 12: 10, 14: 12, 16: 16, 18: 18, 20: 20, 24: 24, 28: 28, 32: 30, 36: 32, 40: 32 };
+const WORD_STEPS = [8, 10, 12, 16, 20, 24, 28, 32];
+const DURATION_OPTIONS = [60, 120, 180, 300, 480, 600, 900, 1200, 1800];
+
 const state = {
   code: null,
   isHost: false,
+  isPublic: false,
   gridSize: 0,
   words: [],
-  foundWords: new Map(), // word -> { playerName, cells }
+  foundWords: new Map(), // word -> { playerName, cells, color }
   selecting: false,
   selStart: null,
   selEnd: null,
+  pendingTap: null,
+  lastTouchTime: 0,
   timerInterval: null,
-  endsAt: null
+  endsAt: null,
+  autoStartInterval: null
 };
 
 const $ = (id) => document.getElementById(id);
@@ -36,9 +44,51 @@ function setRoomBadge(code) {
   $('roomCodeLabel').textContent = code;
 }
 
+// ---------- Configuração dinâmica (grade / palavras / tempo) ----------
+
+function populateWordCountOptions() {
+  const gridSize = Number($('createSize').value);
+  const max = MAX_WORDS_FOR_GRID[gridSize] || 8;
+  const select = $('createWordCount');
+  const prevValue = Number(select.value) || 10;
+  select.innerHTML = '';
+  WORD_STEPS.filter(n => n <= max).forEach(n => {
+    const opt = document.createElement('option');
+    opt.value = n;
+    opt.textContent = n;
+    select.appendChild(opt);
+  });
+  const target = WORD_STEPS.filter(n => n <= max).reduce((best, n) => (Math.abs(n - prevValue) < Math.abs(best - prevValue) ? n : best), max);
+  select.value = target;
+}
+
+function suggestDuration() {
+  const gridSize = Number($('createSize').value);
+  const wordCount = Number($('createWordCount').value);
+  const recommended = 60 + wordCount * 20 + Math.max(0, gridSize - 10) * 8;
+  const fit = DURATION_OPTIONS.find(d => d >= recommended) || DURATION_OPTIONS[DURATION_OPTIONS.length - 1];
+  $('createDuration').value = fit;
+}
+
+$('createSize').addEventListener('change', () => {
+  populateWordCountOptions();
+  suggestDuration();
+});
+$('createWordCount').addEventListener('change', suggestDuration);
+
+populateWordCountOptions();
+suggestDuration();
+
 // ---------- Criar / Entrar ----------
 
+$('btnQuickJoin').addEventListener('click', () => {
+  SoundFX.unlock();
+  const name = $('quickName').value.trim();
+  socket.emit('quick_join', { name });
+});
+
 $('btnCreateRoom').addEventListener('click', () => {
+  SoundFX.unlock();
   const name = $('createName').value.trim() || 'Jogador';
   socket.emit('create_room', {
     name,
@@ -50,6 +100,7 @@ $('btnCreateRoom').addEventListener('click', () => {
 });
 
 $('btnJoinRoom').addEventListener('click', () => {
+  SoundFX.unlock();
   const name = $('joinName').value.trim() || 'Jogador';
   const code = $('joinCode').value.trim().toUpperCase();
   if (!code) { toast('Digite o código da sala.'); return; }
@@ -66,6 +117,7 @@ socket.on('room_created', ({ code }) => {
 socket.on('room_joined', ({ code }) => {
   state.code = code;
   setRoomBadge(code);
+  SoundFX.join();
 });
 
 // ---------- Lobby ----------
@@ -73,33 +125,64 @@ socket.on('room_joined', ({ code }) => {
 socket.on('room_update', (room) => {
   state.code = room.code;
   state.isHost = room.hostId === socket.id;
+  state.isPublic = room.isPublic;
 
   if (room.status === 'lobby') {
     showScreen('lobby');
-    $('lobbyCode').textContent = room.code;
+
+    if (room.isPublic) {
+      $('lobbyEyebrow').textContent = 'SALA PÚBLICA';
+      $('lobbyTitle').textContent = 'Partida anônima';
+      $('lobbyCodeLine').textContent = `Tema sorteado: ${room.categoryLabel}. Qualquer pessoa pode entrar.`;
+      $('btnStartGame').classList.add('hidden');
+      $('lobbyWaitMsg').classList.add('hidden');
+      $('lobbyAutoStartMsg').classList.remove('hidden');
+      startAutoStartCountdown(room.autoStartAt);
+    } else {
+      $('lobbyEyebrow').textContent = 'SALA DE ESPERA';
+      $('lobbyTitle').textContent = 'Aguardando jogadores';
+      $('lobbyCodeLine').innerHTML = `Compartilhe o código <strong>${room.code}</strong> com seus amigos.`;
+      $('btnStartGame').classList.toggle('hidden', !state.isHost);
+      $('lobbyWaitMsg').classList.toggle('hidden', state.isHost);
+      $('lobbyAutoStartMsg').classList.add('hidden');
+      clearInterval(state.autoStartInterval);
+    }
+
     $('lobbyPlayers').innerHTML = '';
     room.players.forEach(p => {
       const li = document.createElement('li');
       li.textContent = p.name;
-      if (p.id === room.hostId) li.classList.add('host');
+      if (!room.isPublic && p.id === room.hostId) li.classList.add('host');
       $('lobbyPlayers').appendChild(li);
     });
-    $('btnStartGame').classList.toggle('hidden', !state.isHost);
-    $('lobbyWaitMsg').classList.toggle('hidden', state.isHost);
   }
 
   updateScoreboard(room.players);
 });
+
+function startAutoStartCountdown(autoStartAt) {
+  clearInterval(state.autoStartInterval);
+  if (!autoStartAt) return;
+  const tick = () => {
+    const remaining = Math.max(0, Math.round((autoStartAt - Date.now()) / 1000));
+    $('autoStartCountdown').textContent = remaining;
+    if (remaining <= 0) clearInterval(state.autoStartInterval);
+  };
+  tick();
+  state.autoStartInterval = setInterval(tick, 500);
+}
 
 $('btnStartGame').addEventListener('click', () => socket.emit('start_game'));
 
 // ---------- Jogo ----------
 
 socket.on('game_started', ({ grid, size, words, categoryLabel, durationSeconds, startedAt }) => {
+  clearInterval(state.autoStartInterval);
   state.gridSize = size;
   state.words = words;
   state.foundWords = new Map();
   state.endsAt = startedAt + durationSeconds * 1000;
+  state.pendingTap = null;
 
   showScreen('game');
   $('categoryLabel').textContent = categoryLabel || '--';
@@ -107,12 +190,13 @@ socket.on('game_started', ({ grid, size, words, categoryLabel, durationSeconds, 
   renderWordList();
   startTimer();
   $('chatLog').innerHTML = '';
+  SoundFX.start();
 });
 
 function renderGrid(grid, size) {
   const gridEl = $('grid');
   gridEl.innerHTML = '';
-  gridEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  gridEl.style.gridTemplateColumns = `repeat(${size}, 30px)`;
 
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
@@ -125,26 +209,20 @@ function renderGrid(grid, size) {
     }
   }
 
-  gridEl.addEventListener('mousedown', onSelectStart);
-  gridEl.addEventListener('mousemove', onSelectMove);
-  document.addEventListener('mouseup', onSelectEnd);
+  gridEl.addEventListener('mousedown', onMouseSelectStart);
+  gridEl.addEventListener('mousemove', onMouseSelectMove);
+  document.addEventListener('mouseup', onMouseSelectEnd);
 
-  gridEl.addEventListener('touchstart', onSelectStart, { passive: false });
-  gridEl.addEventListener('touchmove', onSelectMove, { passive: false });
-  document.addEventListener('touchend', onSelectEnd);
+  gridEl.addEventListener('touchstart', onTouchStart, { passive: true });
+  gridEl.addEventListener('touchend', onTouchEnd, { passive: true });
 }
 
 function cellAt(r, c) {
   return $('grid').querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
 }
 
-function eventCell(e) {
-  let target = e.target;
-  if (e.touches && e.touches.length) {
-    const t = e.touches[0];
-    target = document.elementFromPoint(t.clientX, t.clientY);
-  }
-  if (!target || !target.classList.contains('cell')) return null;
+function eventCell(target) {
+  if (!target || !target.classList || !target.classList.contains('cell')) return null;
   return { r: Number(target.dataset.r), c: Number(target.dataset.c) };
 }
 
@@ -163,13 +241,22 @@ function computePath(start, end) {
 }
 
 function clearSelectionHighlight() {
-  document.querySelectorAll('.cell.selecting').forEach(el => el.classList.remove('selecting'));
+  document.querySelectorAll('.cell.selecting, .cell.pending').forEach(el => el.classList.remove('selecting', 'pending'));
 }
 
-function onSelectStart(e) {
-  const cell = eventCell(e);
+function submitPath(path) {
+  clearSelectionHighlight();
+  if (!path || path.length < 2) return;
+  const word = path.map(([r, c]) => cellAt(r, c)?.textContent || '').join('');
+  socket.emit('submit_word', { word, cells: path });
+}
+
+// ---------- Seleção com mouse (arrastar) — desktop ----------
+
+function onMouseSelectStart(e) {
+  if (Date.now() - state.lastTouchTime < 600) return;
+  const cell = eventCell(e.target);
   if (!cell) return;
-  e.preventDefault();
   state.selecting = true;
   state.selStart = cell;
   state.selEnd = cell;
@@ -177,11 +264,10 @@ function onSelectStart(e) {
   cellAt(cell.r, cell.c)?.classList.add('selecting');
 }
 
-function onSelectMove(e) {
+function onMouseSelectMove(e) {
   if (!state.selecting) return;
-  const cell = eventCell(e);
+  const cell = eventCell(e.target);
   if (!cell) return;
-  e.preventDefault();
   const path = computePath(state.selStart, cell);
   if (!path) return;
   state.selEnd = cell;
@@ -189,16 +275,55 @@ function onSelectMove(e) {
   path.forEach(([r, c]) => cellAt(r, c)?.classList.add('selecting'));
 }
 
-function onSelectEnd() {
+function onMouseSelectEnd() {
   if (!state.selecting) return;
   state.selecting = false;
-  const path = computePath(state.selStart, state.selEnd);
-  clearSelectionHighlight();
-  if (!path || path.length < 2) return;
+  submitPath(computePath(state.selStart, state.selEnd));
+}
 
-  const grid = $('grid');
-  const word = path.map(([r, c]) => cellAt(r, c)?.textContent || '').join('');
-  socket.emit('submit_word', { word, cells: path });
+// ---------- Seleção por toque (toque no início, depois no fim) — celular ----------
+// Usa apenas touchstart/touchend (sem preventDefault) para não bloquear o gesto
+// nativo de rolagem, necessário quando a grade é maior que a tela.
+
+function onTouchStart(e) {
+  state.lastTouchTime = Date.now();
+  const touch = e.changedTouches[0];
+  state._touchOrigin = { x: touch.clientX, y: touch.clientY, target: touch.target };
+}
+
+function onTouchEnd(e) {
+  state.lastTouchTime = Date.now();
+  const touch = e.changedTouches[0];
+  const origin = state._touchOrigin;
+  if (!origin) return;
+  const dist = Math.hypot(touch.clientX - origin.x, touch.clientY - origin.y);
+  if (dist > 14) return; // gesto de rolagem, não é toque
+
+  const cell = eventCell(origin.target);
+  if (!cell) return;
+
+  if (!state.pendingTap) {
+    state.pendingTap = cell;
+    clearSelectionHighlight();
+    cellAt(cell.r, cell.c)?.classList.add('pending');
+    return;
+  }
+
+  if (state.pendingTap.r === cell.r && state.pendingTap.c === cell.c) {
+    clearSelectionHighlight();
+    state.pendingTap = null;
+    return;
+  }
+
+  const path = computePath(state.pendingTap, cell);
+  state.pendingTap = null;
+  if (!path) {
+    clearSelectionHighlight();
+    state.pendingTap = cell;
+    cellAt(cell.r, cell.c)?.classList.add('pending');
+    return;
+  }
+  submitPath(path);
 }
 
 // ---------- Palavras / placar ----------
@@ -240,6 +365,7 @@ socket.on('word_found', ({ word, cells, playerName, scores }) => {
 
   $('progressLabel').textContent = `${state.foundWords.size}/${state.words.length}`;
   updateScoreboard(scores);
+  SoundFX.found();
 });
 
 function updateScoreboard(players) {
@@ -267,9 +393,19 @@ function startTimer() {
 
 // ---------- Fim de jogo ----------
 
-socket.on('game_over', ({ scores, placements }) => {
+function computeWinnerHeadline(scores) {
+  const max = scores.length ? scores[0].score : 0;
+  if (max === 0) return 'NINGUÉM PONTUOU';
+  const winners = scores.filter(p => p.score === max);
+  if (winners.length === 1) return `${winners[0].name.toUpperCase()} GANHOU`;
+  return `${winners.map(w => w.name.toUpperCase()).join(' E ')} EMPATARAM`;
+}
+
+socket.on('game_over', ({ scores, foundBy, isPublic }) => {
   clearInterval(state.timerInterval);
   showScreen('result');
+
+  $('winnerHeadline').textContent = computeWinnerHeadline(scores);
 
   const list = $('finalScores');
   list.innerHTML = '';
@@ -280,8 +416,20 @@ socket.on('game_over', ({ scores, placements }) => {
     list.appendChild(li);
   });
 
-  $('btnPlayAgain').classList.toggle('hidden', !state.isHost);
-  $('resultWaitMsg').classList.toggle('hidden', state.isHost);
+  const breakdown = $('foundBreakdown');
+  breakdown.innerHTML = '';
+  (foundBy || []).forEach(({ word, playerName }) => {
+    const li = document.createElement('li');
+    if (!playerName) li.classList.add('unfound');
+    li.innerHTML = `<span class="word-name">${word}</span><span class="word-finder">${playerName || 'ninguém encontrou'}</span>`;
+    breakdown.appendChild(li);
+  });
+
+  const canRestart = state.isHost || isPublic;
+  $('btnPlayAgain').classList.toggle('hidden', !canRestart);
+  $('resultWaitMsg').classList.toggle('hidden', canRestart);
+
+  SoundFX.win();
 });
 
 $('btnPlayAgain').addEventListener('click', () => socket.emit('play_again'));
@@ -312,6 +460,20 @@ function escapeHtml(str) {
   div.textContent = str;
   return div.innerHTML;
 }
+
+// ---------- Som ----------
+
+function updateSoundIcon() {
+  $('btnSound').textContent = SoundFX.isEnabled() ? '🔊' : '🔇';
+}
+
+$('btnSound').addEventListener('click', () => {
+  SoundFX.unlock();
+  SoundFX.setEnabled(!SoundFX.isEnabled());
+  updateSoundIcon();
+});
+
+updateSoundIcon();
 
 // ---------- Ajuda ----------
 

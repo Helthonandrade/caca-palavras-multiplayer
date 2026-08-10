@@ -18,6 +18,7 @@
   <header class="topbar">
     <div class="brand">CAÇA<span class="brand-dot">·</span>PALAVRAS<span class="brand-sub">multiplayer</span></div>
     <nav class="topbar-actions">
+      <button id="btnSound" class="icon-btn" type="button" aria-label="Ativar ou desativar som">🔊</button>
       <button id="btnHelp" class="link-btn" type="button">Como jogar</button>
       <div id="roomBadge" class="room-badge hidden">Sala <strong id="roomCodeLabel"></strong></div>
     </nav>
@@ -40,13 +41,23 @@
       </div>
     </div>
 
+    <div class="card card-public">
+      <p class="card-eyebrow">00 / PARTIDA RÁPIDA</p>
+      <h2>Sala pública</h2>
+      <p class="card-desc">Entre agora e jogue com outras pessoas anônimas. Sem configuração — a partida começa sozinha em alguns segundos.</p>
+      <div class="field-row">
+        <input id="quickName" type="text" maxlength="20" placeholder="Escreva seu nome aqui (opcional)">
+        <button id="btnQuickJoin" class="btn primary btn-quick">Jogar sala pública</button>
+      </div>
+    </div>
+
     <div class="home-grid">
       <div class="card">
-        <p class="card-eyebrow">01 / NOVA SALA</p>
+        <p class="card-eyebrow">01 / NOVA SALA PRIVADA</p>
         <h2>Criar sala</h2>
 
         <label>Seu nome</label>
-        <input id="createName" type="text" maxlength="20" placeholder="Ex: Helthon">
+        <input id="createName" type="text" maxlength="20" placeholder="Escreva seu nome aqui">
 
         <label>Categoria</label>
         <select id="createCategory">
@@ -57,6 +68,9 @@
           <option value="profissoes">Profissões</option>
           <option value="esportes">Esportes</option>
           <option value="musica">Música</option>
+          <option value="natureza">Natureza</option>
+          <option value="tecnologia">Tecnologia</option>
+          <option value="comidas">Comidas</option>
         </select>
 
         <div class="field-row">
@@ -67,16 +81,18 @@
               <option value="12" selected>12 × 12</option>
               <option value="14">14 × 14</option>
               <option value="16">16 × 16</option>
+              <option value="18">18 × 18</option>
+              <option value="20">20 × 20</option>
+              <option value="24">24 × 24</option>
+              <option value="28">28 × 28</option>
+              <option value="32">32 × 32</option>
+              <option value="36">36 × 36</option>
+              <option value="40">40 × 40</option>
             </select>
           </div>
           <div>
             <label>Palavras</label>
-            <select id="createWordCount">
-              <option value="6">6</option>
-              <option value="8">8</option>
-              <option value="10" selected>10</option>
-              <option value="14">14</option>
-            </select>
+            <select id="createWordCount"></select>
           </div>
         </div>
 
@@ -86,16 +102,22 @@
           <option value="120">2 minutos</option>
           <option value="180" selected>3 minutos</option>
           <option value="300">5 minutos</option>
+          <option value="480">8 minutos</option>
+          <option value="600">10 minutos</option>
+          <option value="900">15 minutos</option>
+          <option value="1200">20 minutos</option>
+          <option value="1800">30 minutos</option>
         </select>
+        <p class="hint small">O tempo é ajustado automaticamente para o tamanho da grade — mude se quiser.</p>
 
-        <button id="btnCreateRoom" class="btn primary">Criar sala</button>
+        <button id="btnCreateRoom" class="btn primary">Criar sala privada</button>
       </div>
 
       <div class="card">
         <p class="card-eyebrow">02 / JÁ TENHO UM CÓDIGO</p>
         <h2>Entrar em uma sala</h2>
         <label>Seu nome</label>
-        <input id="joinName" type="text" maxlength="20" placeholder="Ex: Helthon">
+        <input id="joinName" type="text" maxlength="20" placeholder="Escreva seu nome aqui">
         <label>Código da sala</label>
         <input id="joinCode" type="text" maxlength="5" placeholder="Ex: A7K2P" style="text-transform:uppercase">
         <button id="btnJoinRoom" class="btn secondary">Entrar</button>
@@ -106,12 +128,13 @@
   <!-- LOBBY -->
   <section id="screen-lobby" class="screen hidden">
     <div class="card card-solo">
-      <p class="card-eyebrow">SALA DE ESPERA</p>
-      <h2>Aguardando jogadores</h2>
-      <p class="lobby-code-line">Compartilhe o código <strong id="lobbyCode"></strong> com seus amigos.</p>
+      <p class="card-eyebrow" id="lobbyEyebrow">SALA DE ESPERA</p>
+      <h2 id="lobbyTitle">Aguardando jogadores</h2>
+      <p class="lobby-code-line" id="lobbyCodeLine">Compartilhe o código <strong id="lobbyCode"></strong> com seus amigos.</p>
       <ul id="lobbyPlayers" class="player-list"></ul>
       <button id="btnStartGame" class="btn primary hidden">Iniciar jogo</button>
       <p id="lobbyWaitMsg" class="hint">Aguardando o host iniciar o jogo...</p>
+      <p id="lobbyAutoStartMsg" class="hint hidden">A partida começa em <strong id="autoStartCountdown">--</strong>s...</p>
     </div>
   </section>
 
@@ -133,14 +156,16 @@
             <strong id="progressLabel" class="hud-value mono">0/0</strong>
           </div>
         </div>
-        <div id="grid" class="grid"></div>
+        <div id="gridScroll" class="grid-scroll">
+          <div id="grid" class="grid"></div>
+        </div>
       </div>
 
       <aside class="sidebar">
         <div class="panel">
           <p class="panel-eyebrow">01 / LISTA</p>
           <h3>À procura</h3>
-          <p class="hint small">Arraste sobre as letras, em qualquer direção, para selecionar cada palavra.</p>
+          <p class="hint small">No computador, arraste com o mouse. No celular, toque na primeira letra e depois na última.</p>
           <ul id="wordList" class="word-list"></ul>
         </div>
         <div class="panel">
@@ -163,13 +188,21 @@
 
   <!-- RESULTADO -->
   <section id="screen-result" class="screen hidden">
-    <div class="card card-solo">
-      <p class="card-eyebrow">FIM DE JOGO</p>
-      <h2>Resultado da partida</h2>
-      <ol id="finalScores" class="final-scores"></ol>
-      <button id="btnPlayAgain" class="btn primary hidden">Jogar novamente</button>
-      <p id="resultWaitMsg" class="hint hidden">Aguardando o host reiniciar...</p>
+    <div class="result-hero">
+      <p class="eyebrow">FIM DE JOGO</p>
+      <h1 id="winnerHeadline" class="winner-headline">--</h1>
     </div>
+
+    <div class="card card-solo">
+      <p class="card-eyebrow">RANKING</p>
+      <ol id="finalScores" class="final-scores"></ol>
+
+      <p class="card-eyebrow result-section-gap">QUEM ENCONTROU O QUÊ</p>
+      <ul id="foundBreakdown" class="found-breakdown"></ul>
+    </div>
+
+    <button id="btnPlayAgain" class="btn-restart hidden">JOGUE OUTRA PARTIDA</button>
+    <p id="resultWaitMsg" class="hint hidden">Aguardando o host reiniciar...</p>
   </section>
 
   <div id="toast" class="toast hidden"></div>
@@ -180,10 +213,11 @@
     <p class="card-eyebrow">AJUDA</p>
     <h2 id="helpTitle">Como jogar</h2>
     <ul class="help-list">
-      <li>Crie uma sala e escolha tema, tamanho da grade e tempo — ou entre com um código que alguém te passou.</li>
-      <li>Quando todos entrarem, o host clica em "Iniciar jogo" e todo mundo recebe a mesma grade.</li>
-      <li>Clique (ou toque) numa letra e arraste até o fim da palavra — pode ser na horizontal, vertical ou diagonal, em qualquer sentido.</li>
-      <li>Quem encontrar a palavra primeiro ganha o ponto para o time; a grade e o placar atualizam para todos em tempo real.</li>
+      <li>Sala pública: entre e jogue com pessoas aleatórias, de forma anônima — a partida começa sozinha em poucos segundos.</li>
+      <li>Sala privada: escolha tema, tamanho da grade e tempo, e convide amigos com o código gerado.</li>
+      <li>No computador, clique numa letra e arraste até o fim da palavra. No celular, toque na primeira letra e depois na última.</li>
+      <li>Pode ser na horizontal, vertical ou diagonal, em qualquer sentido.</li>
+      <li>Quem encontrar a palavra primeiro ganha o ponto; a grade e o placar atualizam para todos em tempo real.</li>
       <li>A partida termina quando o tempo acaba ou todas as palavras são encontradas.</li>
     </ul>
     <button id="btnCloseHelp" class="btn primary">Entendi</button>
@@ -191,6 +225,7 @@
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="sounds.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

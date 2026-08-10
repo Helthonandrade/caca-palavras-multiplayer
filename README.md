@@ -4,11 +4,13 @@ Jogo de caça-palavras (word search) em português, para jogar em tempo real com
 
 ## Como funciona
 
-- Um jogador cria uma sala, escolhe categoria, tamanho da grade, quantidade de palavras e tempo de partida.
-- A sala recebe um código de 5 caracteres para compartilhar com os amigos.
-- Todos os jogadores veem a **mesma grade** e competem para encontrar as palavras primeiro, selecionando letras por arraste (mouse ou toque).
+- **Sala pública**: entre e jogue com pessoas aleatórias, de forma anônima — sem configuração, a partida começa sozinha em ~15s.
+- **Sala privada**: escolha categoria (10 disponíveis), tamanho da grade (10×10 até 40×40), quantidade de palavras (8 a 32, limitada ao que cabe na grade) e tempo de partida; um código de 5 caracteres é gerado para convidar amigos.
+- Todos os jogadores veem a **mesma grade** e competem para encontrar as palavras primeiro. No computador, seleciona-se por arraste do mouse; no celular, tocando na primeira e na última letra (para não brigar com o gesto de rolar a tela em grades grandes).
 - Cada palavra encontrada é validada pelo servidor e marcada para todos em tempo real, com pontuação e placar ao vivo.
-- Funciona em celular e computador.
+- Ao final: tela de resultado com o vencedor em destaque, ranking e o detalhamento de quem encontrou cada palavra.
+- Efeitos sonoros simples (sintetizados, sem arquivos externos) com botão de mudo no cabeçalho.
+- Funciona em celular e computador, incluindo grades grandes com rolagem dentro da própria grade.
 
 ## Rodando localmente
 
@@ -37,13 +39,14 @@ Qualquer serviço que rode Node.js com WebSockets funciona. Basta configurar o c
 ## Estrutura do projeto
 
 ```
-├── server.js       # Servidor Express + Socket.IO (lógica das salas e do jogo)
-├── wordbank.js      # Bancos de palavras por categoria
+├── server.js       # Servidor Express + Socket.IO (salas públicas/privadas, jogo, accounting final)
+├── wordbank.js      # Bancos de palavras por categoria (10 categorias, 32+ palavras cada)
 ├── gridgen.js       # Geração da grade de letras
 └── public/
-    ├── index.html   # Telas: início, lobby, jogo, resultado
+    ├── index.html   # Telas: início (pública/privada), lobby, jogo, resultado
     ├── style.css
-    └── game.js      # Cliente: sockets, seleção de letras, timer, chat
+    ├── sounds.js    # Efeitos sonoros sintetizados via Web Audio API
+    └── game.js      # Cliente: sockets, seleção de letras (mouse/toque), timer, chat
 ```
 
 ## Personalizando
