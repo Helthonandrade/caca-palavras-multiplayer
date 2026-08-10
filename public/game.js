@@ -1,5 +1,7 @@
 const socket = io();
 
+const ACCENTS = ['#59BDC4', '#EFBD45', '#E66C60', '#70AF6A'];
+
 const state = {
   code: null,
   isHost: false,
@@ -207,31 +209,36 @@ function renderWordList() {
   state.words.forEach(word => {
     const li = document.createElement('li');
     li.id = `word-${word}`;
-    li.textContent = word;
+    li.innerHTML = `<span class="word-main"><span class="word-text">${word}</span></span><span class="word-dot" aria-hidden="true"></span>`;
     list.appendChild(li);
   });
-  $('progressLabel').textContent = `0 / ${state.words.length} palavras`;
+  $('progressLabel').textContent = `0/${state.words.length}`;
 }
 
 socket.on('word_found', ({ word, cells, playerName, scores }) => {
-  state.foundWords.set(word, { playerName, cells });
+  const color = ACCENTS[state.foundWords.size % ACCENTS.length];
+  state.foundWords.set(word, { playerName, cells, color });
 
-  const isMe = false;
   cells.forEach(([r, c]) => {
     const cell = cellAt(r, c);
-    if (cell) cell.classList.add('found');
+    if (cell) {
+      cell.classList.add('found');
+      cell.style.setProperty('--found-color', color);
+    }
   });
 
   const li = $(`word-${word}`);
   if (li) {
     li.classList.add('done');
+    li.style.setProperty('--found-color', color);
+    const main = li.querySelector('.word-main');
     const span = document.createElement('span');
     span.className = 'finder';
     span.textContent = `(${playerName})`;
-    li.appendChild(span);
+    main.appendChild(span);
   }
 
-  $('progressLabel').textContent = `${state.foundWords.size} / ${state.words.length} palavras`;
+  $('progressLabel').textContent = `${state.foundWords.size}/${state.words.length}`;
   updateScoreboard(scores);
 });
 
@@ -305,5 +312,20 @@ function escapeHtml(str) {
   div.textContent = str;
   return div.innerHTML;
 }
+
+// ---------- Ajuda ----------
+
+function toggleHelp(show) {
+  $('helpModal').classList.toggle('hidden', !show);
+}
+
+$('btnHelp').addEventListener('click', () => toggleHelp(true));
+$('btnCloseHelp').addEventListener('click', () => toggleHelp(false));
+$('helpModal').addEventListener('click', (e) => {
+  if (e.target.id === 'helpModal') toggleHelp(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') toggleHelp(false);
+});
 
 showScreen('home');
