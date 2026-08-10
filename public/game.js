@@ -1,6 +1,12 @@
 const socket = io();
 
-const ACCENTS = ['#59BDC4', '#EFBD45', '#E66C60', '#70AF6A'];
+function hexToRgba(hex, alpha) {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.substring(0, 2), 16);
+  const g = parseInt(h.substring(2, 4), 16);
+  const b = parseInt(h.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 const MAX_WORDS_FOR_GRID = { 10: 8, 12: 10, 14: 12, 16: 16, 18: 18, 20: 20, 24: 24, 28: 28, 32: 30, 36: 32, 40: 32 };
 const WORD_STEPS = [8, 10, 12, 16, 20, 24, 28, 32];
@@ -107,6 +113,46 @@ $('btnJoinRoom').addEventListener('click', () => {
   socket.emit('join_room', { name, code });
 });
 
+// ---------- Dashboard de salas públicas ----------
+
+socket.on('public_rooms_update', (rooms) => {
+  const list = $('publicRoomsList');
+  list.innerHTML = '';
+
+  if (!rooms.length) {
+    const li = document.createElement('li');
+    li.className = 'public-rooms-empty';
+    li.textContent = 'Nenhuma sala pública aberta no momento — crie a primeira.';
+    list.appendChild(li);
+    return;
+  }
+
+  rooms.forEach(room => {
+    const full = room.playerCount >= room.maxPlayers;
+    const inProgress = room.status !== 'lobby';
+    const disabled = full || inProgress;
+
+    const li = document.createElement('li');
+    li.className = 'public-room-row';
+    li.innerHTML = `
+      <div class="public-room-info">
+        <span class="public-room-code">SALA ${room.code}</span>
+        <span class="public-room-meta">${room.categoryLabel} · <span class="public-room-count${full ? ' full' : ''}">${room.playerCount}/${room.maxPlayers}</span>${inProgress ? ' · em andamento' : ''}</span>
+      </div>
+      <button class="btn-join-room" ${disabled ? 'disabled' : ''} data-code="${room.code}">${inProgress ? 'Em jogo' : (full ? 'Lotada' : 'Entrar')}</button>
+    `;
+    list.appendChild(li);
+  });
+
+  list.querySelectorAll('.btn-join-room:not(:disabled)').forEach(btn => {
+    btn.addEventListener('click', () => {
+      SoundFX.unlock();
+      const name = $('quickName').value.trim();
+      socket.emit('join_room', { code: btn.dataset.code, name });
+    });
+  });
+});
+
 socket.on('error_message', ({ message }) => toast(message));
 
 socket.on('room_created', ({ code }) => {
@@ -151,7 +197,7 @@ socket.on('room_update', (room) => {
     $('lobbyPlayers').innerHTML = '';
     room.players.forEach(p => {
       const li = document.createElement('li');
-      li.textContent = p.name;
+      li.innerHTML = `<span class="player-name"><span class="player-dot" style="--dot-color:${p.color}"></span>${p.name}</span>`;
       if (!room.isPublic && p.id === room.hostId) li.classList.add('host');
       $('lobbyPlayers').appendChild(li);
     });
@@ -340,8 +386,9 @@ function renderWordList() {
   $('progressLabel').textContent = `0/${state.words.length}`;
 }
 
-socket.on('word_found', ({ word, cells, playerName, scores }) => {
-  const color = ACCENTS[state.foundWords.size % ACCENTS.length];
+socket.on('word_found', ({ word, cells, playerName, playerColor, scores }) => {
+  const color = playerColor || '#EFBD45';
+  const bg = hexToRgba(color, 0.45);
   state.foundWords.set(word, { playerName, cells, color });
 
   cells.forEach(([r, c]) => {
@@ -349,6 +396,7 @@ socket.on('word_found', ({ word, cells, playerName, scores }) => {
     if (cell) {
       cell.classList.add('found');
       cell.style.setProperty('--found-color', color);
+      cell.style.setProperty('--found-bg', bg);
     }
   });
 
@@ -373,7 +421,7 @@ function updateScoreboard(players) {
   list.innerHTML = '';
   [...players].sort((a, b) => b.score - a.score).forEach(p => {
     const li = document.createElement('li');
-    li.innerHTML = `<span>${p.name}</span><strong>${p.score}</strong>`;
+    li.innerHTML = `<span class="player-name"><span class="player-dot" style="--dot-color:${p.color}"></span>${p.name}</span><strong>${p.score}</strong>`;
     list.appendChild(li);
   });
 }
@@ -474,6 +522,17 @@ $('btnSound').addEventListener('click', () => {
 });
 
 updateSoundIcon();
+
+// ---------- Abas do celular (Palavras / Placar / Chat) ----------
+
+document.querySelectorAll('.mobile-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mobile-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.sidebar .panel').forEach(p => p.classList.remove('mobile-active'));
+    $(`panel-${btn.dataset.panel}`).classList.add('mobile-active');
+  });
+});
 
 // ---------- Ajuda ----------
 

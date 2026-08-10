@@ -21,6 +21,13 @@ const MAX_WORDS_FOR_GRID = { 10: 8, 12: 10, 14: 12, 16: 16, 18: 18, 20: 20, 24: 
 const PUBLIC_LOBBY_SECONDS = 15;
 const PUBLIC_MAX_PLAYERS = 8;
 
+// Paleta de cores por jogador — usada em transparência na grade para não tapar as letras.
+const PLAYER_COLORS = [
+  '#59BDC4', '#EFBD45', '#E66C60', '#70AF6A',
+  '#8E7CC3', '#4C86C6', '#E88AAE', '#D98A3D',
+  '#5FB89C', '#B5C24A'
+];
+
 function generateRoomCode() {
   let code;
   do {
@@ -51,15 +58,22 @@ function anonymousName() {
 /**
  * rooms: Map<code, {
  *   code, hostId, isPublic, status, category, gridSize, wordCount, durationSeconds,
- *   players: Map<socketId, {id, name, score}>,
+ *   players: Map<socketId, {id, name, score, color}>,
  *   grid, placements, foundWords: Map<word, {playerId, playerName, cells}>,
  *   startedAt, timer, autoStartAt, autoStartTimer
  * }>
  */
 const rooms = new Map();
 
+function addPlayer(room, socketId, name) {
+  const color = PLAYER_COLORS[room.players.size % PLAYER_COLORS.length];
+  const player = { id: socketId, name: name.slice(0, 20), score: 0, color };
+  room.players.set(socketId, player);
+  return player;
+}
+
 function publicPlayers(room) {
-  return Array.from(room.players.values()).map(p => ({ id: p.id, name: p.name, score: p.score }));
+  return Array.from(room.players.values()).map(p => ({ id: p.id, name: p.name, score: p.score, color: p.color }));
 }
 
 function roomSnapshot(room) {
@@ -80,6 +94,23 @@ function roomSnapshot(room) {
 
 function broadcastRoom(room) {
   io.to(room.code).emit('room_update', roomSnapshot(room));
+}
+
+function publicRoomsSnapshot() {
+  return Array.from(rooms.values())
+    .filter(r => r.isPublic)
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map(r => ({
+      code: r.code,
+      categoryLabel: CATEGORY_LABELS[r.category] || r.category,
+      status: r.status,
+      playerCount: r.players.size,
+      maxPlayers: PUBLIC_MAX_PLAYERS
+    }));
+}
+
+function broadcastPublicRooms() {
+  io.emit('public_rooms_update', publicRoomsSnapshot());
 }
 
 function sameCells(a, b) {
@@ -150,6 +181,7 @@ function startRoomGame(room) {
   room.timer = setTimeout(() => endGame(room), room.durationSeconds * 1000);
 
   broadcastRoom(room);
+  if (room.isPublic) broadcastPublicRooms();
 }
 
 function endGame(room) {
@@ -168,6 +200,8 @@ function endGame(room) {
     foundBy,
     isPublic: room.isPublic
   });
+
+  if (room.isPublic) broadcastPublicRooms();
 }
 
 function scheduleOrStartPublicRoom(room) {
@@ -182,9 +216,15 @@ function scheduleOrStartPublicRoom(room) {
 }
 
 io.on('connection', (socket) => {
+  socket.emit('public_rooms_update', publicRoomsSnapshot());
+
+  socket.on('list_public_rooms', () => {
+    socket.emit('public_rooms_update', publicRoomsSnapshot());
+  });
+
   socket.on('create_room', ({ name, category, gridSize, wordCount, durationSeconds }) => {
     const room = createRoom({ isPublic: false, category, gridSize, wordCount, durationSeconds, hostId: socket.id });
-    room.players.set(socket.id, { id: socket.id, name: (name || 'Jogador').slice(0, 20), score: 0 });
+    addPlayer(room, socket.id, name || 'Jogador');
 
     socket.join(room.code);
     socket.data.roomCode = room.code;
@@ -198,15 +238,22 @@ io.on('connection', (socket) => {
       socket.emit('error_message', { message: 'Sala não encontrada.' });
       return;
     }
-    if (room.status === 'playing') {
+    if (room.status !== 'lobby') {
       socket.emit('error_message', { message: 'O jogo já começou nessa sala.' });
       return;
     }
-    room.players.set(socket.id, { id: socket.id, name: (name || 'Jogador').slice(0, 20), score: 0 });
+    if (room.isPublic && room.players.size >= PUBLIC_MAX_PLAYERS) {
+      socket.emit('error_message', { message: 'Essa sala pública já está cheia.' });
+      return;
+    }
+    const playerName = (name && name.trim()) ? name.trim() : (room.isPublic ? anonymousName() : 'Jogador');
+    addPlayer(room, socket.id, playerName);
     socket.join(room.code);
     socket.data.roomCode = room.code;
     socket.emit('room_joined', { code: room.code });
+    if (room.isPublic) scheduleOrStartPublicRoom(room);
     broadcastRoom(room);
+    if (room.isPublic) broadcastPublicRooms();
   });
 
   socket.on('quick_join', ({ name }) => {
@@ -220,13 +267,14 @@ io.on('connection', (socket) => {
         durationSeconds: 180
       });
     }
-    const playerName = (name && name.trim()) ? name.trim().slice(0, 20) : anonymousName();
-    room.players.set(socket.id, { id: socket.id, name: playerName, score: 0 });
+    const playerName = (name && name.trim()) ? name.trim() : anonymousName();
+    addPlayer(room, socket.id, playerName);
     socket.join(room.code);
     socket.data.roomCode = room.code;
     socket.emit('room_joined', { code: room.code });
     scheduleOrStartPublicRoom(room);
     broadcastRoom(room);
+    broadcastPublicRooms();
   });
 
   socket.on('start_game', () => {
@@ -254,6 +302,7 @@ io.on('connection', (socket) => {
       cells: correctCells,
       playerId: player.id,
       playerName: player.name,
+      playerColor: player.color,
       scores: publicPlayers(room).sort((a, b) => b.score - a.score)
     });
 
@@ -287,6 +336,7 @@ io.on('connection', (socket) => {
       scheduleOrStartPublicRoom(room);
     }
     broadcastRoom(room);
+    if (room.isPublic) broadcastPublicRooms();
   });
 
   socket.on('disconnect', () => {
@@ -299,6 +349,7 @@ io.on('connection', (socket) => {
       clearTimeout(room.timer);
       clearTimeout(room.autoStartTimer);
       rooms.delete(code);
+      if (room.isPublic) broadcastPublicRooms();
       return;
     }
 
@@ -306,6 +357,7 @@ io.on('connection', (socket) => {
       room.hostId = room.isPublic ? null : room.players.keys().next().value;
     }
     broadcastRoom(room);
+    if (room.isPublic) broadcastPublicRooms();
   });
 });
 

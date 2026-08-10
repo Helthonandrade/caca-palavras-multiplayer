@@ -221,6 +221,62 @@ body {
 }
 .btn-quick { margin-top: 0; width: auto; white-space: nowrap; background: var(--coral); border-color: var(--coral); color: var(--ink); }
 
+.public-rooms-dashboard { margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(238,233,220,0.2); }
+
+.dashboard-label {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: var(--yellow);
+  margin: 0 0 10px;
+}
+
+.public-rooms-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+
+.public-rooms-empty {
+  color: var(--paper);
+  opacity: 0.6;
+  font-size: 0.88rem;
+  padding: 8px 0;
+}
+
+.public-room-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--paper-2);
+  color: var(--ink);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+}
+
+.public-room-info { display: flex; flex-direction: column; gap: 2px; }
+.public-room-code { font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.06em; }
+.public-room-meta { font-size: 0.82rem; color: var(--ink-soft); }
+.public-room-count { font-family: var(--mono); font-weight: 600; }
+.public-room-count.full { color: var(--coral); }
+
+.btn-join-room {
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-join-room:disabled {
+  background: transparent;
+  color: var(--ink-soft);
+  border-color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
 .home-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -325,6 +381,17 @@ input:focus, select:focus { outline: 2px solid var(--coral); outline-offset: 1px
 .player-list li.host::after { content: "HOST"; font-family: var(--mono); font-size: 0.65rem; color: var(--coral); letter-spacing: 0.06em; }
 .score-list li strong { font-family: var(--mono); }
 
+.player-name { display: flex; align-items: center; gap: 8px; }
+
+.player-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  flex-shrink: 0;
+  background: var(--dot-color, var(--ink-soft));
+}
+
 /* ---------- Jogo ---------- */
 
 .game-layout {
@@ -407,13 +474,15 @@ input:focus, select:focus { outline: 2px solid var(--coral); outline-offset: 1px
 .cell.selecting { background: var(--ink); color: var(--paper); }
 
 .cell.found {
-  background: var(--found-color, var(--yellow));
+  background: var(--found-bg, var(--yellow));
   color: var(--ink);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--found-color, var(--ink));
   font-weight: 800;
 }
 
 .sidebar { flex: 1 1 280px; max-width: 340px; display: flex; flex-direction: column; gap: 18px; }
+
+.mobile-tabs { display: none; }
 
 .panel {
   background: var(--paper-2);
@@ -535,6 +604,19 @@ input:focus, select:focus { outline: 2px solid var(--coral); outline-offset: 1px
   cursor: pointer;
 }
 
+.site-footer {
+  margin-top: 60px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ink-faint);
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  letter-spacing: 0.03em;
+}
+
+.site-footer strong { color: var(--ink); }
+
 .toast {
   position: fixed;
   bottom: 20px;
@@ -588,12 +670,41 @@ input:focus, select:focus { outline: 2px solid var(--coral); outline-offset: 1px
 @media (max-width: 640px) {
   .app { padding: 16px 14px 40px; }
   .card { padding: 20px; }
-  .hud { flex-wrap: wrap; }
+  .hud { flex-wrap: wrap; position: sticky; top: 0; z-index: 10; }
   .hud-item { flex: 1 1 50%; border-bottom: 1.5px solid var(--ink); }
   .hero-title { font-size: 1.9rem; }
   .cell { width: 26px; height: 26px; font-size: 0.78rem; }
   .topbar { flex-wrap: wrap; gap: 10px; }
   .topbar-actions { gap: 10px; }
+
+  .grid-scroll { max-height: 44vh; }
+
+  .mobile-tabs {
+    display: flex;
+    gap: 6px;
+    background: var(--paper-2);
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    padding: 4px;
+  }
+
+  .mobile-tab {
+    flex: 1;
+    border: none;
+    background: none;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    padding: 8px 4px;
+    border-radius: 999px;
+    cursor: pointer;
+    color: var(--ink-soft);
+  }
+
+  .mobile-tab.active { background: var(--ink); color: var(--paper); }
+
+  .sidebar .panel { display: none; }
+  .sidebar .panel.mobile-active { display: block; }
 }
 
 @media (max-width: 360px) {

@@ -47,7 +47,14 @@
       <p class="card-desc">Entre agora e jogue com outras pessoas anônimas. Sem configuração — a partida começa sozinha em alguns segundos.</p>
       <div class="field-row">
         <input id="quickName" type="text" maxlength="20" placeholder="Escreva seu nome aqui (opcional)">
-        <button id="btnQuickJoin" class="btn primary btn-quick">Jogar sala pública</button>
+        <button id="btnQuickJoin" class="btn primary btn-quick">Jogar em sala nova</button>
+      </div>
+
+      <div class="public-rooms-dashboard">
+        <p class="dashboard-label">SALAS ABERTAS AGORA</p>
+        <ul id="publicRoomsList" class="public-rooms-list">
+          <li class="public-rooms-empty">Nenhuma sala pública aberta no momento — crie a primeira.</li>
+        </ul>
       </div>
     </div>
 
@@ -162,18 +169,24 @@
       </div>
 
       <aside class="sidebar">
-        <div class="panel">
+        <div class="mobile-tabs">
+          <button class="mobile-tab active" type="button" data-panel="words">Palavras</button>
+          <button class="mobile-tab" type="button" data-panel="score">Placar</button>
+          <button class="mobile-tab" type="button" data-panel="chat">Chat</button>
+        </div>
+
+        <div id="panel-words" class="panel mobile-active">
           <p class="panel-eyebrow">01 / LISTA</p>
           <h3>À procura</h3>
           <p class="hint small">No computador, arraste com o mouse. No celular, toque na primeira letra e depois na última.</p>
           <ul id="wordList" class="word-list"></ul>
         </div>
-        <div class="panel">
+        <div id="panel-score" class="panel">
           <p class="panel-eyebrow">02 / PLACAR</p>
           <h3>Quem lidera</h3>
           <ul id="scoreList" class="score-list"></ul>
         </div>
-        <div class="panel chat-panel">
+        <div id="panel-chat" class="panel chat-panel">
           <p class="panel-eyebrow">03 / CHAT</p>
           <h3>Sala</h3>
           <ul id="chatLog" class="chat-log"></ul>
@@ -206,6 +219,10 @@
   </section>
 
   <div id="toast" class="toast hidden"></div>
+
+  <footer class="site-footer">
+    Um jogo da <strong>BAITA</strong>
+  </footer>
 </div>
 
 <div id="helpModal" class="modal-overlay hidden">

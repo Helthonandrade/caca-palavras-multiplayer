@@ -4,7 +4,8 @@ Jogo de caça-palavras (word search) em português, para jogar em tempo real com
 
 ## Como funciona
 
-- **Sala pública**: entre e jogue com pessoas aleatórias, de forma anônima — sem configuração, a partida começa sozinha em ~15s.
+- **Sala pública**: entre e jogue com pessoas aleatórias, de forma anônima — sem configuração, a partida começa sozinha em ~15s. Um painel na home lista as salas públicas abertas em tempo real, com contagem de jogadores e botão de entrar (desabilitado quando a sala está cheia ou em andamento).
+- Cada jogador recebe uma cor própria (de uma paleta de 10 tons), usada em transparência para marcar as palavras que ele encontrou na grade — assim várias pessoas marcando ao mesmo tempo continuam distinguíveis sem tapar as letras.
 - **Sala privada**: escolha categoria (10 disponíveis), tamanho da grade (10×10 até 40×40), quantidade de palavras (8 a 32, limitada ao que cabe na grade) e tempo de partida; um código de 5 caracteres é gerado para convidar amigos.
 - Todos os jogadores veem a **mesma grade** e competem para encontrar as palavras primeiro. No computador, seleciona-se por arraste do mouse; no celular, tocando na primeira e na última letra (para não brigar com o gesto de rolar a tela em grades grandes).
 - Cada palavra encontrada é validada pelo servidor e marcada para todos em tempo real, com pontuação e placar ao vivo.
