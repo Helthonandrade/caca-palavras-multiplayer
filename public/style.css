@@ -604,6 +604,37 @@ input:focus, select:focus { outline: 2px solid var(--coral); outline-offset: 1px
   cursor: pointer;
 }
 
+/* ---------- Anúncios / SEO ---------- */
+
+.ad-slot {
+  display: none; /* remova/ajuste quando colar o código do AdSense dentro deste elemento */
+  margin: 24px 0;
+  text-align: center;
+  min-height: 90px;
+}
+
+.seo-block {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--ink-faint);
+}
+
+.seo-block h2 {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 1.3rem;
+  margin: 0 0 10px;
+}
+
+.seo-block p {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  max-width: 80ch;
+  margin: 0;
+}
+
+.site-footer a { color: var(--ink-soft); }
 .site-footer {
   margin-top: 60px;
   padding-top: 20px;

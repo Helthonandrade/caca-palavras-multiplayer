@@ -37,6 +37,19 @@ Para jogar com amigos fora da sua rede, publique o servidor em alguma hospedagem
 ### Railway.app / Fly.io / Glitch
 Qualquer serviço que rode Node.js com WebSockets funciona. Basta configurar o comando de start (`npm start`) e a porta via variável de ambiente `PORT` (já suportado pelo `server.js`).
 
+## SEO
+
+O `public/index.html` já vem com `<title>`/`<meta description>` otimizados, Open Graph, `robots.txt` e `sitemap.xml`. Antes de publicar de verdade:
+
+1. Troque todas as ocorrências de `https://SEU-DOMINIO-AQUI.com` (em `index.html`, `robots.txt` e `sitemap.xml`) pela URL final do site.
+2. Cadastre o site no [Google Search Console](https://search.google.com/search-console) e envie o `sitemap.xml`.
+
+## Anúncios (Google AdSense)
+
+Já existem dois espaços reservados, prontos para receber anúncios: `#ad-slot-home` (na tela inicial) e `#ad-slot-result` (na tela de resultado), em `public/index.html`. Ambos começam com `display: none` em `public/style.css` — depois de aprovado no AdSense, cole o código do seu bloco de anúncio dentro da div e remova essa regra (ou ajuste o CSS).
+
+Existe também uma página `public/privacidade.html`, exigida pelo AdSense, já linkada no rodapé.
+
 ## Estrutura do projeto
 
 ```
