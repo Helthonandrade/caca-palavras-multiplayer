@@ -37,10 +37,20 @@ const WORD_BANKS = {
   ]
 };
 
+const CATEGORY_LABELS = {
+  animais: 'Animais',
+  frutas: 'Frutas',
+  paises: 'Países',
+  cores: 'Cores',
+  profissoes: 'Profissões',
+  esportes: 'Esportes',
+  musica: 'Música'
+};
+
 function pickWords(category, count) {
   const bank = WORD_BANKS[category] || WORD_BANKS.animais;
   const shuffled = [...bank].sort(() => Math.random() - 0.5);
   return shuffled.slice(0, Math.min(count, shuffled.length));
 }
 
-module.exports = { WORD_BANKS, pickWords };
+module.exports = { WORD_BANKS, CATEGORY_LABELS, pickWords };

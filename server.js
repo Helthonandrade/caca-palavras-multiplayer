@@ -3,7 +3,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 
-const { pickWords } = require('./wordbank');
+const { pickWords, CATEGORY_LABELS } = require('./wordbank');
 const { generateGrid } = require('./gridgen');
 
 const app = express();
@@ -134,6 +134,8 @@ io.on('connection', (socket) => {
       grid,
       size: room.gridSize,
       words: placedWords,
+      category: room.category,
+      categoryLabel: CATEGORY_LABELS[room.category] || room.category,
       durationSeconds: room.durationSeconds,
       startedAt: room.startedAt
     });

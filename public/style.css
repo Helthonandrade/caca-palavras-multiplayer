@@ -116,6 +116,8 @@ input:focus, select:focus { outline: 2px solid var(--accent); }
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   background: var(--panel);
   padding: 10px 16px;
   border-radius: 10px;
@@ -123,8 +125,11 @@ input:focus, select:focus { outline: 2px solid var(--accent); }
   border: 1px solid #2a3155;
 }
 
+.category-badge { color: var(--accent-2); }
+.category-badge strong { color: var(--text); }
 .timer { font-size: 1.1rem; font-weight: 700; }
 .progress { color: var(--muted); }
+.hint.small { font-size: .8rem; margin: 6px 0 10px; text-align: left; }
 
 .grid {
   display: grid;

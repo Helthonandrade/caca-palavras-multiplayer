@@ -93,13 +93,14 @@ $('btnStartGame').addEventListener('click', () => socket.emit('start_game'));
 
 // ---------- Jogo ----------
 
-socket.on('game_started', ({ grid, size, words, durationSeconds, startedAt }) => {
+socket.on('game_started', ({ grid, size, words, categoryLabel, durationSeconds, startedAt }) => {
   state.gridSize = size;
   state.words = words;
   state.foundWords = new Map();
   state.endsAt = startedAt + durationSeconds * 1000;
 
   showScreen('game');
+  $('categoryLabel').textContent = categoryLabel || '--';
   renderGrid(grid, size);
   renderWordList();
   startTimer();
